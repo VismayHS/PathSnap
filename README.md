@@ -106,24 +106,7 @@ Source: [`results/hmm/hgb-hmm-v1/summary.json`](results/hmm/hgb-hmm-v1/summary.j
 
 ## How it works
 
-```
-GPS trace (.track) + road network (.nodes/.arcs)        <- the .route reference is never used here
-        │
-        ▼
-1. Clean      keep every original row; invalid points are marked, never silently dropped
-2. Candidates up to 8 road segments within 100 m of each point (spatial index, in metres)
-3. Features   distance, heading agreement, position along the segment, segment length, speed, time gap
-4. Classifier tuned HistGradientBoosting scores each candidate
-5. HMM        hidden states = candidate roads; emissions = classifier scores;
-              transitions = driving distance on the road network vs distance the GPS moved
-6. Viterbi    best connected sequence; long gaps or unreachable steps start a new piece
-              instead of inventing roads
-7. Route      built only from real road segments
-        │
-        ▼
-Separately, on the server only: the scorer compares the finished prediction with the
-reference route and returns aggregate metrics. The UI never receives the reference route.
-```
+![Architecture: offline training (candidates, features, five-model selection, Optuna tuning, model bundle), the serving pipeline from FastAPI through clean, candidates, classifier, HMM and Viterbi to the route, and server-side scoring](docs/architecture.svg)
 
 - **Labels.** A `.route` file lists the roads travelled in order; it is not one label per GPS point. Per-point labels for training and scoring come from an order-preserving alignment: [`docs/ml/scoring-policy.md`](docs/ml/scoring-policy.md).
 - **Data partitions.** 80 training trips for fitting, cross-validation and tuning. 10 student-test trips for comparison. 10 reserved evaluator trips for the final evaluation only.
