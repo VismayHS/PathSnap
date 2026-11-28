@@ -1,14 +1,22 @@
-# PathSnap: map-matching and route reconstruction  
+# PathSnap: GPS map-matching with a learned classifier and an HMM
 
-**UE24CS352A Machine Learning hackathon, PES University (RR Campus).**
+**PathSnap takes a vehicle's noisy GPS trace and works out which road it was actually on at every moment.**
+For each GPS point it finds nearby road segments, scores each one with a trained classifier, then runs an HMM with
+Viterbi decoding to pick a connected, drivable sequence of roads on the trip's directed road network. A FastAPI
+service serves the model, and a React + Leaflet interface lets an evaluator pick a trip and see the reconstructed
+route and its accuracy.
 
-**Team PT-081 (Section F):** VISMAY H S (PES1UG24AM325), VISMAYA.G (PES1UG24AM326), VUDUTHA KUNDHAN (PES1UG24AM327), Y B HALLI VISWANATHAREDDY BHAVANA (PES1UG24AM328).
+![Folium map of a student-test trip: the classifier + HMM route in blue over the raw GPS points and the road network](report/figures/system/folium-00000091.png)
 
-**Technical report (PDF):** [PathSnap_Technical_Report.pdf](report/PathSnap_Technical_Report.pdf) ([download](https://github.com/VismayHS/PathSnap_ML_Hackathon_81/raw/main/report/PathSnap_Technical_Report.pdf)).
+| | |
+|---|---|
+| **Headline** | **87.8 % Top-1 accuracy and 99.96 % route continuity** on 10 held-out evaluator trips the system had never seen (19,674 GPS points) |
+| **Model** | 5 models compared with grouped cross-validation → HistGradientBoosting, tuned with Optuna TPE → HMM/Viterbi decoding on the road graph |
+| **Stack** | Python 3.12 · scikit-learn · Optuna · NetworkX · pyproj · Folium · FastAPI · React 19 + TypeScript + Leaflet · Playwright |
+| **Report** | [PathSnap_Technical_Report.pdf](report/PathSnap_Technical_Report.pdf) ([download](https://github.com/VismayHS/PathSnap_ML_Hackathon_81/raw/main/report/PathSnap_Technical_Report.pdf)) |
+| **Event** | UE24CS352A Machine Learning hackathon, PES University (RR Campus), Team PT-081 |
 
-PathSnap takes a vehicle's noisy GPS trace and works out which road it was actually on at each moment. For every GPS point it finds nearby road segments, scores each one with a trained classifier, and then uses an HMM with Viterbi decoding to choose a connected, drivable sequence of roads on the trip's directed road network. Laptop 1 runs the model behind a FastAPI service. Laptop 2 runs a React interface where the evaluator picks a trip and sees the reconstructed route and its accuracy.
-
-![PathSnap evaluator UI showing a reconstructed route](report/figures/system/ui-result-1440.png)
+![Evaluator mode in the UI: reconstructed route on the map with per-trip accuracy, F1 and continuity](report/figures/system/ui-evaluator-result.png)
 
 ---
 
@@ -21,7 +29,8 @@ PathSnap takes a vehicle's noisy GPS trace and works out which road it was actua
 5. [Reproduce the experiments](#reproduce-the-experiments)
 6. [Repository layout](#repository-layout)
 7. [Documentation](#documentation)
-8. [Integrity and AI assistance](#integrity-and-ai-assistance)
+8. [Team](#team)
+9. [Integrity and AI assistance](#integrity-and-ai-assistance)
 
 ---
 
@@ -49,7 +58,6 @@ The reserved trips were run **once**, on the frozen final system (commit `603b42
 - **99.96% route continuity:** the predicted routes are almost entirely connected and drivable.
 - Four trips scored above 95% accuracy, and five trips were reconstructed as a single connected route.
 
-![Evaluator mode in the UI](report/figures/system/ui-evaluator-result.png)
 
 ### Five models compared
 
@@ -125,7 +133,7 @@ reference route and returns aggregate metrics. The UI never receives the referen
 
 ## Maps and screenshots
 
-![Folium map of student-test trip 00000091](report/figures/system/folium-00000091.png)
+![Folium map of student-test trip 00000007](report/figures/system/folium-00000007.png)
 
 Layers: **blue** classifier + HMM route, **purple dashed** classifier only, **green** reference route (development trips only), **orange** raw GPS points, **grey** nearby road network.
 
@@ -249,6 +257,12 @@ The exact run IDs behind every committed result are in [`docs/ml/reproduce.md`](
 | Model choice | [`docs/ml/model-selection.md`](docs/ml/model-selection.md) |
 | HMM and Viterbi | [`docs/ml/hmm-method.md`](docs/ml/hmm-method.md) |
 | Two-laptop deployment | [`docs/deployment/two-laptops.md`](docs/deployment/two-laptops.md) |
+
+---
+
+## Team
+
+Team PT-081 (Section F): Vismay H S, Vismaya G, Vudutha Kundhan, Y B Halli Viswanathareddy Bhavana.
 
 ---
 
