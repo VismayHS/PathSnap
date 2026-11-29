@@ -22,7 +22,7 @@ Requirements: Python 3.12, the repository, the trip data folder, and the trained
 **Linux / macOS**
 
 ```bash
-cd PathSnap_ML_Hackathon_81
+cd PathSnap
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.lock.txt
 
@@ -44,7 +44,7 @@ export PATHSNAP_CORS_ORIGINS="http://<LAPTOP2-IP>:4173,http://localhost:4173,htt
 **Windows (PowerShell)**
 
 ```powershell
-cd PathSnap_ML_Hackathon_81
+cd PathSnap
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.lock.txt
 
@@ -81,7 +81,7 @@ Requirements: Node 20 or newer and the repository. Fonts are bundled, so the UI 
 **Linux / macOS**
 
 ```bash
-cd PathSnap_ML_Hackathon_81/ui
+cd PathSnap/ui
 npm ci
 echo "VITE_PATHSNAP_API_URL=http://<LAPTOP1-IP>:8000" > .env.local
 npm run build
@@ -91,7 +91,7 @@ npm run preview          # serves on http://0.0.0.0:4173
 **Windows (PowerShell)**
 
 ```powershell
-cd PathSnap_ML_Hackathon_81\ui
+cd PathSnap\ui
 npm ci
 Set-Content -Path .env.local -Value "VITE_PATHSNAP_API_URL=http://<LAPTOP1-IP>:8000" -Encoding ascii
 npm run build

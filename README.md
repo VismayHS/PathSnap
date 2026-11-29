@@ -13,24 +13,33 @@ route and its accuracy.
 | **Headline** | **87.8 % Top-1 accuracy and 99.96 % route continuity** on 10 held-out evaluator trips the system had never seen (19,674 GPS points) |
 | **Model** | 5 models compared with grouped cross-validation → HistGradientBoosting, tuned with Optuna TPE → HMM/Viterbi decoding on the road graph |
 | **Stack** | Python 3.12 · scikit-learn · Optuna · NetworkX · pyproj · Folium · FastAPI · React 19 + TypeScript + Leaflet · Playwright |
-| **Report** | [PathSnap_Technical_Report.pdf](report/PathSnap_Technical_Report.pdf) ([download](https://github.com/VismayHS/PathSnap_ML_Hackathon_81/raw/main/report/PathSnap_Technical_Report.pdf)) |
+| **Report** | [PathSnap_Technical_Report.pdf](report/PathSnap_Technical_Report.pdf) ([download](https://github.com/VismayHS/PathSnap/raw/main/report/PathSnap_Technical_Report.pdf)) |
 | **Event** | UE24CS352A Machine Learning hackathon, PES University (RR Campus), Team PT-081 |
-
-![Evaluator mode in the UI: reconstructed route on the map with per-trip accuracy, F1 and continuity](report/figures/system/ui-evaluator-result.png)
 
 ---
 
 ## Contents
 
-1. [Results](#results)
-2. [How it works](#how-it-works)
+1. [How it works](#how-it-works)
+2. [Results](#results)
 3. [Maps and screenshots](#maps-and-screenshots)
-4. [Run the demo](#run-the-demo)
-5. [Reproduce the experiments](#reproduce-the-experiments)
-6. [Repository layout](#repository-layout)
-7. [Documentation](#documentation)
-8. [Team](#team)
-9. [Integrity and AI assistance](#integrity-and-ai-assistance)
+4. [Run locally](#run-locally)
+5. [Use the trained model](#use-the-trained-model)
+6. [Reproduce the experiments](#reproduce-the-experiments)
+7. [Repository layout](#repository-layout)
+8. [Documentation](#documentation)
+9. [Team](#team)
+10. [Integrity and AI assistance](#integrity-and-ai-assistance)
+
+---
+
+## How it works
+
+![Architecture: offline training (candidates, features, five-model selection, Optuna tuning, model bundle), the serving pipeline from FastAPI through clean, candidates, classifier, HMM and Viterbi to the route, and server-side scoring](docs/architecture.svg)
+
+- **Labels.** A `.route` file lists the roads travelled in order; it is not one label per GPS point. Per-point labels for training and scoring come from an order-preserving alignment: [`docs/ml/scoring-policy.md`](docs/ml/scoring-policy.md).
+- **Data partitions.** 80 training trips for fitting, cross-validation and tuning. 10 student-test trips for comparison. 10 reserved evaluator trips for the final evaluation only.
+- **Method details:** [`docs/ml/hmm-method.md`](docs/ml/hmm-method.md) and the report.
 
 ---
 
@@ -73,9 +82,13 @@ All five models use the same candidate features. Each was evaluated with 5-fold 
 
 HistGradientBoosting was **selected on training cross-validation Macro F1**, where it scored highest, and it was also one of the fastest models and had the lowest log loss. Selection used cross-validation, not test results. The reasoning is in [`docs/ml/model-selection.md`](docs/ml/model-selection.md). Model fitting uses at most 400 scorable points per training trip; validation and testing use every point.
 
+<p align="center"><img src="results/figures/baselines-v1/training-cv-macro-f1.png" alt="Mean grouped-CV Macro F1 of the five models, with the standard deviation across folds" width="720"></p>
+
 ### Bayesian tuning (Optuna TPE)
 
 12 trials: 4 random start-up trials, then 8 trials guided by the earlier results. Each trial was a full 5-fold grouped cross-validation on the training trips only. The CV Macro F1 went from **0.7252 (untuned) to 0.7297 (tuned)**. The full study and every trial are in [`results/hpo/hgb-tpe-v1/`](results/hpo/hgb-tpe-v1/).
+
+<p align="center"><img src="results/figures/final-v1/bayesian-trials.png" alt="Optuna TPE history: CV Macro F1 of each trial and the best so far" width="720"></p>
 
 ### Effect of HMM/Viterbi decoding (student-test trips)
 
@@ -96,21 +109,7 @@ Source: [`results/hmm/hgb-hmm-v1/summary.json`](results/hmm/hgb-hmm-v1/summary.j
 - It raises accuracy by 2.5 points and Macro F1 by 0.08.
 - Log loss is identical because it measures the classifier's scores, which the HMM does not change.
 
-| CV Macro F1 of all five models | Classifier only vs HMM |
-|---|---|
-| ![CV comparison](results/figures/baselines-v1/training-cv-macro-f1.png) | ![Classifier vs HMM](results/figures/final-v1/classifier-hmm.png) |
-| **Bayesian optimisation history** | **Tuned vs untuned** |
-| ![Optuna trials](results/figures/final-v1/bayesian-trials.png) | ![Tuned vs untuned](results/figures/final-v1/tuned-untuned.png) |
-
----
-
-## How it works
-
-![Architecture: offline training (candidates, features, five-model selection, Optuna tuning, model bundle), the serving pipeline from FastAPI through clean, candidates, classifier, HMM and Viterbi to the route, and server-side scoring](docs/architecture.svg)
-
-- **Labels.** A `.route` file lists the roads travelled in order; it is not one label per GPS point. Per-point labels for training and scoring come from an order-preserving alignment: [`docs/ml/scoring-policy.md`](docs/ml/scoring-policy.md).
-- **Data partitions.** 80 training trips for fitting, cross-validation and tuning. 10 student-test trips for comparison. 10 reserved evaluator trips for the final evaluation only.
-- **Method details:** [`docs/ml/hmm-method.md`](docs/ml/hmm-method.md) and the report.
+<p align="center"><img src="results/figures/final-v1/classifier-hmm.png" alt="Classifier only vs classifier + HMM/Viterbi on the student-test trips: accuracy, macro F1, continuity and arc similarity" width="720"></p>
 
 ---
 
@@ -122,6 +121,10 @@ Layers: **blue** classifier + HMM route, **purple dashed** classifier only, **gr
 
 The interactive maps for all 10 student-test trips are in [`maps/hgb-hmm-v1/`](maps/hgb-hmm-v1/). To view them, run `python3 -m http.server 8001 --directory maps/hgb-hmm-v1` and open <http://localhost:8001/>.
 
+**Evaluator UI:** pick a trip and the reconstructed route appears on the map with its accuracy, F1 and continuity.
+
+![Evaluator mode in the UI: reconstructed route on the map with per-trip accuracy, F1 and continuity](report/figures/system/ui-evaluator-result.png)
+
 | UI on a phone-sized screen | Error state with request ID and retry | Evaluator data not provided: no substitute trips |
 |---|---|---|
 | ![UI 390](report/figures/system/ui-result-390.png) | ![UI error](report/figures/system/ui-error.png) | ![UI evaluator](report/figures/system/ui-evaluator-unconfigured.png) |
@@ -130,45 +133,93 @@ All screenshots are real captures of the trained model. The error screenshot use
 
 ---
 
-## Run the demo
+## Run locally
 
-**You need:** Python 3.12, Node 20+, and the dataset folder (`Student_folder/` with `train/` and `student_test/`). The data is not in this repository.
+**You need:** Python 3.12, Node 20+, and the dataset folder (`Student_folder/` with `train/` and `student_test/`). The data is not in this repository, so the demo can't run without it.
 
-### Laptop 1: model and API
+**1. Start the API** (terminal 1)
 
 ```bash
-git clone https://github.com/VismayHS/PathSnap_ML_Hackathon_81.git && cd PathSnap_ML_Hackathon_81
+git clone https://github.com/VismayHS/PathSnap.git && cd PathSnap
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.lock.txt
 
-export PATHSNAP_MODE=development                          # or: evaluator (see below)
+export PATHSNAP_MODE=development
 export PATHSNAP_DATA_ROOT=/absolute/path/to/Student_folder
 export PATHSNAP_BUNDLE_ROOT="$PWD/artifacts/hgb-hmm-v1"   # the final trained model
-# Browser addresses allowed to call the API. This replaces the default list,
-# so include every address the UI will be opened from.
-export PATHSNAP_CORS_ORIGINS="http://<LAPTOP2-IP>:4173,http://localhost:4173,http://127.0.0.1:4173"
-.venv/bin/python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+.venv/bin/python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
 
-For the reserved trips, set `PATHSNAP_MODE=evaluator` and `PATHSNAP_EVALUATOR_ROOT=/absolute/path/to/evaluator_test`. Check the API with `curl http://127.0.0.1:8000/health`; it should show `"ready": true`.
+`curl http://127.0.0.1:8000/health` should show `"ready": true`.
 
-### Laptop 2: evaluator UI
+**2. Start the UI** (terminal 2)
 
 ```bash
-cd PathSnap_ML_Hackathon_81/ui
+cd PathSnap/ui
 npm ci
-echo "VITE_PATHSNAP_API_URL=http://<LAPTOP1-IP>:8000" > .env.local
 npm run build && npm run preview    # open http://localhost:4173
 ```
 
-On one machine, use `127.0.0.1` for both addresses. Windows commands, firewall settings and troubleshooting are in [**docs/deployment/two-laptops.md**](docs/deployment/two-laptops.md).
+The UI calls the API on port 8000 of the same machine, and the API already accepts requests from `http://localhost:4173`, so nothing else needs configuring. Pick a trip and press **Reconstruct route**.
 
-### API
+- **Windows:** use `py -3.12 -m venv .venv`, `.venv\Scripts\python` and `$env:NAME = "value"` in place of `export`. The full PowerShell steps are in [docs/deployment/two-laptops.md](docs/deployment/two-laptops.md).
+- **Reserved evaluator trips:** set `PATHSNAP_MODE=evaluator` and `PATHSNAP_EVALUATOR_ROOT=/absolute/path/to/evaluator_test` before starting the API.
+- **Two laptops (how it was demoed):** start the API with `--host 0.0.0.0` and `PATHSNAP_CORS_ORIGINS="http://<LAPTOP2-IP>:4173,http://localhost:4173"`. On the UI laptop, run `echo "VITE_PATHSNAP_API_URL=http://<LAPTOP1-IP>:8000" > .env.local` inside `ui/` before building. Firewall settings and troubleshooting are in the [two-laptop guide](docs/deployment/two-laptops.md).
 
-- `GET /health`: readiness, mode and model.
-- `GET /trips`: the trip IDs allowed in the current mode.
-- `POST /predict {"trip_id": "00000052"}`: the predicted route, a status for every GPS point, timings and the aggregate metrics.
+---
 
-Every response carries an `X-Request-ID` that also appears in Laptop 1's log. The full contract is in [`contracts/interfaces.md`](contracts/interfaces.md).
+## Use the trained model
+
+The final model is committed in [`artifacts/hgb-hmm-v1/`](artifacts/hgb-hmm-v1/): the classifier, the decoder settings, the feature schema and a checksummed manifest. You can predict without retraining. The command line, Python and the API all call the same `predict_trip` function, and none of them reads the reference route.
+
+### Command line
+
+```bash
+.venv/bin/python -m src.pipeline --data-root /absolute/path/to/Student_folder \
+    --bundle-root artifacts/hgb-hmm-v1 --trip 00000052 --output predictions/00000052.json
+```
+
+This writes the full prediction to the output file, which must not exist yet. It also prints a one-line summary: trip, model, number of GPS points, route pieces and per-stage timings in ms. The command line reads the 10 student-test trips.
+
+### Python
+
+```python
+from pathlib import Path
+from src.contracts import PipelineSettings, PredictOptions
+from src.pipeline import load_model_bundle, load_prediction_input, predict_trip
+
+settings = PipelineSettings(data_root=Path("/absolute/path/to/Student_folder"),
+                            bundle_root=Path("artifacts/hgb-hmm-v1"))
+bundle = load_model_bundle(settings)                      # load once, reuse for every trip
+trip = load_prediction_input("00000052", "development", settings)
+prediction = predict_trip(trip, bundle, PredictOptions())
+
+print(prediction.observation_count, len(prediction.route), prediction.timings_ms)
+for piece in prediction.route:                            # one entry per connected stretch of road
+    print(piece.first_index, piece.last_index, len(piece.arcs))
+```
+
+### HTTP API
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/predict \
+     -H "Content-Type: application/json" -d '{"trip_id": "00000052"}'
+```
+
+| Endpoint | Returns |
+|---|---|
+| `GET /health` | Readiness, mode and model |
+| `GET /trips` | The trip IDs allowed in the current mode |
+| `POST /predict` | The prediction for one trip (fields below) |
+
+| `/predict` field | What it holds |
+|---|---|
+| `observations[]` | One entry per GPS point: `status`, the matched road (`arc_id`), the `snapped` position, `distance_m` to that road, the classifier `score` and `candidate_count` |
+| `route` | GeoJSON, one line per connected stretch of predicted road |
+| `network` | The nearby road segments, for drawing the map |
+| `model`, `timings`, `warnings` | Model identity, per-stage timings in ms, and any data warnings |
+| `evaluation` | Aggregate metrics only (Top-1 accuracy, macro F1 and so on), computed on the server after prediction. It never includes per-point labels. |
+
+Every response carries an `X-Request-ID` that also appears in the API's log. The full contract is in [`contracts/interfaces.md`](contracts/interfaces.md) and [`contracts/http.schema.json`](contracts/http.schema.json); [`contracts/fixtures/`](contracts/fixtures/) has a complete (synthetic) example response.
 
 ---
 
@@ -219,8 +270,8 @@ The exact run IDs behind every committed result are in [`docs/ml/reproduce.md`](
 | `src/evaluation/` | Label alignment, the server-side scorer, metrics, confusion matrices |
 | `src/visualisation/` | Plots (`plots/`) and the Folium map generator (`folium/`) |
 | `src/pipeline.py` | The single prediction path used by the API and the command line |
-| `api/` | FastAPI service (Laptop 1) |
-| `ui/` | React + TypeScript evaluator UI (Laptop 2), with browser tests in `ui/tests/` |
+| `api/` | FastAPI service |
+| `ui/` | React + TypeScript evaluator UI, with browser tests in `ui/tests/` |
 | `artifacts/hgb-hmm-v1/` | The final trained model, with checksums verified at API startup |
 | `results/` | Records, summaries, figures and logs for every experiment |
 | `maps/` | Interactive Folium maps for the 10 student-test trips |
