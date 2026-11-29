@@ -4,3 +4,9 @@
 *.pkl binary
 *.png binary
 *.pdf binary
+
+# Files checked by SHA-256 byte for byte (model bundle manifest, contract manifest):
+# never convert their line endings, or Windows checkouts fail both checks
+artifacts/** -text
+contracts/** -text
+src/contracts.py -text
